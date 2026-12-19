@@ -1,6 +1,6 @@
 //! Product entry without any gameplay song, chart or fabricated simfile.
 use super::*;
-use deadsync_editor::{Error, audio_preferences::StartupTarget, recent_songs::Song};
+use deadsync_editor::{Error, recent_songs::Song};
 
 #[derive(Clone, Debug)]
 pub enum EditorEntryRequest {
@@ -21,30 +21,11 @@ impl State {
     }
     pub fn prepare_entry(resource_base: &Path, request: EditorEntryRequest) -> Result<Self, Error> {
         let mut state = Self::without_song(resource_base)?;
-        let target = match request {
-            EditorEntryRequest::Empty => Ok(StartupTarget::New),
-            EditorEntryRequest::Explicit(path) => Ok(StartupTarget::Explicit(path)),
-            EditorEntryRequest::Recent(song) => Ok(StartupTarget::Recent(song)),
-            EditorEntryRequest::Startup => state
-                .audio_preferences_file
-                .as_ref()
-                .map(|preferences| preferences.startup_target(None))
-                .transpose()
-                .map(|target| target.unwrap_or(StartupTarget::New)),
-        };
-        match target {
-            Ok(StartupTarget::New) => {} // No launch target; File/New stays a true Untitled.
-            Ok(StartupTarget::Explicit(path)) => state.begin_entry_open(path, None),
-            Ok(StartupTarget::Recent(song)) => {
-                state.begin_entry_open(song.file.clone(), Some(song))
-            }
-            Err(error) => {
-                state.status = i18n::tr_fmt(
-                    "Edition",
-                    "Error",
-                    &[("message", &crate::i18n::editor_error(&error))],
-                )
-            }
+        match request {
+            EditorEntryRequest::Startup => state.open_entry_menu(),
+            EditorEntryRequest::Empty => {},
+            EditorEntryRequest::Explicit(path) => state.begin_entry_open(path, None),
+            EditorEntryRequest::Recent(song) => state.begin_entry_open(song.file.clone(), Some(song)),
         }
         Ok(state)
     }

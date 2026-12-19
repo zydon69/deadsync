@@ -3,6 +3,9 @@ use super::*;
 use deadsync_editor::options_preferences::dpi::{Capture, Page};
 use std::sync::OnceLock;
 static APPLICATION_DPI: OnceLock<Capture> = OnceLock::new();
+// Scale the complete modal, including control spacing and pagination, rather
+// than enlarging glyphs inside rows sized for the old small text.
+const MODAL_READABILITY_SCALE: f32 = 1.7;
 #[derive(Default)]
 pub(super) struct Rows {
     items: Vec<Row>,
@@ -211,15 +214,21 @@ impl State {
         if matches!(panel, Panel::Hotbar(_)) {
             self.capture_hotbar_frame();
         }
-        let scale = self.ui_render_scale();
-        if !self.ui_dpi_has_transform() {
+        // Onboarding already sizes its font and card together explicitly.
+        let readability = if matches!(panel, Panel::Ftue(_)) {
+            1.0
+        } else {
+            MODAL_READABILITY_SCALE
+        };
+        let scale = self.ui_render_scale().map(|value| value * readability);
+        if readability == 1.0 && !self.ui_dpi_has_transform() {
             self.panel_actors_unscaled(panel, actors);
             return;
         }
         let physical = [screen_width(), screen_height()];
         let virtual_size = [
-            self.ui_dpi_window[0] / self.ui_dpi_render_scale,
-            self.ui_dpi_window[1] / self.ui_dpi_render_scale,
+            self.ui_dpi_window[0] / (self.ui_dpi_render_scale * readability),
+            self.ui_dpi_window[1] / (self.ui_dpi_render_scale * readability),
         ];
         if virtual_size.iter().any(|v| !v.is_finite() || *v <= 0.) {
             return;
@@ -407,7 +416,7 @@ impl State {
                 ("horizontal", &rows.horizontal.to_string()),
             ],
         );
-        actors.push(act!(text:font("miso"):settext(text):xy(physical[0]*0.5,physical[1]-10.):zoom(0.45):maxwidth(physical[0]-20.):z(8090)));
+        actors.push(act!(text:font("miso"):settext(text):xy(physical[0]*0.5,physical[1]-12.):zoom(0.65):maxwidth(physical[0]-20.):z(8090)));
     }
 }
 /// The source font atlas uses (int)(15*dpi), independently of f32 style scaling.

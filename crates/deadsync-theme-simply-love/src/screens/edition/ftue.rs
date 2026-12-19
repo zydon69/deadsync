@@ -67,6 +67,7 @@ impl State {
     }
     pub fn update_host_ftue(&mut self) {
         if self.ftue_complete()
+            || self.entry_menu.is_some()
             || self.panel.is_some()
             || self.help
             || self.region_selection.is_some()

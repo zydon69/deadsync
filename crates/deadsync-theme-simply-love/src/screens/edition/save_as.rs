@@ -262,15 +262,12 @@ impl State {
         }
         self.minimap_release_input();
         self.lane_entry_reconcile();
-        self.save_as.destination = match self.workspace.file().existing_path() {
-            Some(path) => path.to_string_lossy().into_owned(),
-            None => match self.initial_file_destination() {
-                Ok(path) => path,
-                Err(error) => {
-                    self.save_as_error(error);
-                    return;
-                }
-            },
+        self.save_as.destination = match self.initial_save_destination() {
+            Ok(path) => path,
+            Err(error) => {
+                self.save_as_error(error);
+                return;
+            }
         };
         self.save_as.review = None;
         self.panel = Some(Panel::SaveAsDestination(0));

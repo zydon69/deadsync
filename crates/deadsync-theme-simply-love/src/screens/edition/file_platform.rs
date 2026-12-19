@@ -1,6 +1,38 @@
 //! Validated file explorer intentions; the shell executes the platform service.
 use super::*;
 impl State {
+    pub(super) fn initial_save_destination(&self) -> Result<String, deadsync_editor::Error> {
+        use deadsync_editor::{document::Format, output_policy::OutputPolicy};
+        let file = self.workspace.file();
+        let format = match self.output_candidate_policy()? {
+            OutputPolicy::NativeLossless => file.session.document().format,
+            OutputPolicy::Advanced { format, .. }
+            | OutputPolicy::AdvancedSongTiming { format, .. }
+            | OutputPolicy::AdvancedChartless { format, .. } => format,
+        };
+        let extension = match format {
+            Format::Sm => "sm",
+            Format::Ssc => "ssc",
+        };
+        let suggested = file.existing_path().map(Path::to_path_buf).or_else(|| {
+            let music = file.session.document().text(None, "MUSIC")?;
+            if music.trim().is_empty() {
+                return None;
+            }
+            let path = PathBuf::from(music);
+            Some(if path.is_absolute() {
+                path
+            } else {
+                file.resource_base().join(path)
+            })
+        });
+        match suggested {
+            Some(path) => path.with_extension(extension).to_str().map(str::to_owned).ok_or_else(|| {
+                deadsync_editor::Error::Unsupported("The save destination is not Unicode".into())
+            }),
+            None => self.initial_file_destination(),
+        }
+    }
     pub(super) fn initial_file_destination(&self) -> Result<String, deadsync_editor::Error> {
         let selected = self
             .application_preferences_owner()

@@ -4,7 +4,7 @@ use deadlib_platform::input::KeyCode;
 use deadsync_editor::chart_creation::{Draft, LAYOUTS};
 pub(super) struct Settings {
     pub(super) draft: Draft,
-    layout: usize,
+    pub(super) layout: usize,
 }
 impl State {
     pub(super) fn open_new_chart(&mut self) {

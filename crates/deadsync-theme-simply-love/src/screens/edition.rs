@@ -2,6 +2,7 @@
 //! deadsync-editor; this module owns presentation, shortcuts, and exit prompts.
 mod assistant_panel;
 mod entry;
+mod entry_menu;
 mod pattern_added;
 mod region_selection;
 mod selection_settings;
@@ -434,6 +435,7 @@ enum DocumentPresence {
 pub struct State {
     assistant: assistant_panel::Ui,
     document_presence: DocumentPresence,
+    entry_menu: Option<entry_menu::Menu>,
     image_preview_identity: u64,
     image_preview_views: Option<[image_previews::PreviewView; 3]>,
     spacing_mode: deadsync_editor::zoom::SpacingMode,
@@ -712,6 +714,7 @@ impl State {
         let mut state = Self {
             assistant: Default::default(),
             document_presence: DocumentPresence::Loaded,
+            entry_menu: None,
             spacing_mode: deadsync_editor::zoom::SpacingMode::ConstantTime,
             spacing_preference: Default::default(),
             reverse_display: false,
@@ -2611,6 +2614,9 @@ impl State {
     /// this screen is open, so an Escape cannot silently abandon edited data.
     /// Returns true only after an explicit, safe close decision.
     pub fn raw_key(&mut self, event: &RawKeyboardEvent) -> bool {
+        if self.entry_menu.is_some() && self.panel.is_none() {
+            return self.entry_menu_key(event);
+        }
         if self.assistant.open {
             self.command_bindings_observe(event);
             self.assistant_key(event);
@@ -3959,6 +3965,11 @@ impl State {
     }
 
     pub fn actors(&self, actors: &mut Vec<Actor>) {
+        if self.entry_menu.is_some() {
+            self.entry_menu_actors(actors);
+            if let Some(panel) = self.panel { self.panel_actors(panel, actors); }
+            return;
+        }
         if self.assistant.open {
             self.assistant_actors(actors);
             return;

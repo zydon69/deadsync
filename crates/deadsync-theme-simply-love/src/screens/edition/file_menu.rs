@@ -347,6 +347,7 @@ impl State {
         }
     }
     fn cancel_file_action(&mut self) {
+        self.cancel_entry_menu_open();
         self.invalidate_source_output_request();
         if self.file_menu.application_exit == Some(ApplicationExit::Pending) {
             self.file_menu.application_exit = Some(ApplicationExit::Cancelled);
@@ -603,6 +604,7 @@ impl State {
         if !self.file_publish_allowed() {
             return Err(Error::InvalidEdit("File publication is busy".into()));
         }
+        self.finish_entry_menu_open(&mut next)?;
         let mut recent = self.file_menu.recent.clone();
         if let Some(song) = self.capture_recent_song()? {
             recent.record(&song)?;
@@ -2317,6 +2319,11 @@ impl State {
             self.panel = None;
             self.refresh();
             self.status = i18n::tr("Edition", "MediaOpened");
+            if field == deadsync_editor::song_text::Field::Music
+                && self.workspace.file().session.document().charts().is_empty()
+            {
+                self.open_new_chart();
+            }
             Ok(())
         })();
         if let Err(error) = result {
@@ -2325,6 +2332,8 @@ impl State {
         true
     }
     fn run_new_media(&mut self, path: PathBuf) {
+        let importing_audio =
+            direct_media_field(&path) == Some(deadsync_editor::song_text::Field::Music);
         let result = (|| -> Result<State, Error> {
             let field = direct_media_field(&path)
                 .ok_or_else(|| Error::Unsupported("Unsupported song media extension".into()))?;
@@ -2360,6 +2369,9 @@ impl State {
                     self.file_error(error);
                 } else {
                     self.status = i18n::tr("Edition", "MediaOpenedUntitled");
+                    if importing_audio {
+                        self.open_new_chart();
+                    }
                 }
             }
             Err(error) => self.file_error(error),
